@@ -13,7 +13,9 @@ const userscriptHeader = `// ==UserScript==
 // @description  Replaces the controls in the Kick embedded player with custom controls that offer a volume slider, quality selector, and more.
 // @author       Destinygg
 // @match        https://player.kick.com/*
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
+// @connect      kick.com
 // @run-at       document-start
 // @updateURL    https://r2cdn.destiny.gg/kickstiny/kickstiny.user.js
 // @downloadURL  https://r2cdn.destiny.gg/kickstiny/kickstiny.user.js

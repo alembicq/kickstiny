@@ -6,11 +6,21 @@
 // @author       Destinygg
 // @match        https://player.kick.com/*
 // @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
+// @connect      localhost
+// @connect      127.0.0.1
+// @connect      kick.com
 // @run-at       document-start
 // ==/UserScript==
 
 (function () {
   "use strict";
+
+  const pageWindow =
+    typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
+  pageWindow.__kickstinyGMXmlHttpRequest = function (details) {
+    return GM_xmlhttpRequest(details);
+  };
 
   const url = "http://localhost:6868/index.js?t=" + new Date().getTime();
 

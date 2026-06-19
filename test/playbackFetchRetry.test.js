@@ -60,6 +60,83 @@ test("retries a transient server status", async () => {
   assert.equal(responses.length, 0);
 });
 
+test("falls back to a userscript request after native playback fetch failures", async () => {
+  let fetchCalls = 0;
+  const userscriptRequests = [];
+  const windowRef = {
+    fetch() {
+      fetchCalls++;
+      return Promise.reject(new TypeError("Failed to fetch"));
+    },
+  };
+
+  installPlaybackFetchRetry({
+    windowRef,
+    locationRef: { href: "https://player.kick.com/channel" },
+    delays: [100],
+    setTimeoutRef: immediateTimeout,
+    userscriptRequest(details) {
+      userscriptRequests.push(details);
+      details.onload({
+        status: 200,
+        statusText: "OK",
+        responseHeaders: "content-type: application/json",
+        responseText: '{"data":"playback-url"}',
+      });
+      return { abort() {} };
+    },
+  });
+
+  const response = await windowRef.fetch(
+    "https://kick.com/api/v2/channels/channel/playback-url",
+  );
+
+  assert.equal(fetchCalls, 2);
+  assert.equal(userscriptRequests.length, 1);
+  assert.equal(
+    userscriptRequests[0].url,
+    "https://kick.com/api/v2/channels/channel/playback-url",
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/json");
+  assert.equal(await response.text(), '{"data":"playback-url"}');
+});
+
+test("falls back to a userscript request after retryable statuses are exhausted", async () => {
+  const responses = [
+    new Response("unavailable", { status: 503 }),
+    new Response("still unavailable", { status: 503 }),
+  ];
+  const windowRef = {
+    fetch() {
+      return Promise.resolve(responses.shift());
+    },
+  };
+
+  installPlaybackFetchRetry({
+    windowRef,
+    locationRef: { href: "https://player.kick.com/channel" },
+    delays: [100],
+    setTimeoutRef: immediateTimeout,
+    userscriptRequest(details) {
+      details.onload({
+        status: 200,
+        statusText: "OK",
+        responseText: '{"data":"playback-url"}',
+      });
+      return { abort() {} };
+    },
+  });
+
+  const response = await windowRef.fetch(
+    "https://kick.com/api/v2/channels/channel/playback-url",
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), '{"data":"playback-url"}');
+  assert.equal(responses.length, 0);
+});
+
 test("does not retry unrelated requests", async () => {
   let calls = 0;
   const windowRef = {
